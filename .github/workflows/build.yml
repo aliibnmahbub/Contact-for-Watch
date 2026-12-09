@@ -25,7 +25,7 @@ jobs:
           channel: 'stable'
 
       - name: Generate Android scaffold
-        run: flutter create --platforms=android --org com.watch .
+        run: flutter create --platforms=android --org com.watch --project-name watch_contacts_app .
 
       - name: Apply custom AndroidManifest
         run: cp config/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
