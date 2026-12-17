@@ -57,6 +57,28 @@ class _SaveContactScreenState extends State<SaveContactScreen> {
     _phoneNotifier.value = '';
   }
 
+  Future<void> _pasteFromClipboard() async {
+    HapticFeedback.selectionClick();
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final raw = data?.text ?? '';
+    final cleaned = raw.replaceAll(RegExp(r'[^0-9+*#]'), '');
+
+    if (!mounted) return;
+
+    if (cleaned.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Clipboard-e kono number nei'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    _nameFocus.unfocus();
+    _phoneNotifier.value = cleaned;
+  }
+
   Future<void> _save() async {
     _nameFocus.unfocus();
     final name = _nameController.text.trim();
@@ -95,49 +117,6 @@ class _SaveContactScreenState extends State<SaveContactScreen> {
         const SnackBar(content: Text('Failed to save')),
       );
     }
-  }
-
-  /// 0ms ইনস্ট্যান্ট রেসপন্স বাটন (আঙুল ছোঁয়ার সাথে সাথেই কাজ করবে)
-  Widget _fastKey(String label, {VoidCallback? onDown, VoidCallback? onLong}) {
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.all(2),
-        child: Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: (_) {
-            if (onDown != null) {
-              onDown();
-            } else {
-              _appendDigit(label);
-            }
-          },
-          child: GestureDetector(
-            onLongPress: onLong,
-            child: Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFF1F1F1F),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              alignment: Alignment.center,
-              child: label == 'BACK'
-                  ? const Icon(
-                      Icons.backspace_outlined,
-                      size: 18,
-                      color: Colors.white70,
-                    )
-                  : Text(
-                      label,
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   @override
@@ -218,7 +197,8 @@ class _SaveContactScreenState extends State<SaveContactScreen> {
                   style: const TextStyle(fontSize: 13),
                   decoration: InputDecoration(
                     hintText: 'Enter Name',
-                    hintStyle: const TextStyle(fontSize: 12, color: Colors.white38),
+                    hintStyle:
+                        const TextStyle(fontSize: 12, color: Colors.white38),
                     prefixIcon: const Icon(Icons.person, size: 16),
                     contentPadding: const EdgeInsets.symmetric(vertical: 0),
                     filled: true,
@@ -233,12 +213,12 @@ class _SaveContactScreenState extends State<SaveContactScreen> {
 
               const SizedBox(height: 4),
 
-              // নাম্বার দেখানোর বক্স (ক্লিক করলে কীবোর্ড বন্ধ হয়ে ফাস্ট কী-প্যাড আসবে)
+              // নাম্বার দেখানোর বক্স + ছোট্ট Paste বাটন
               GestureDetector(
                 onTap: () => _nameFocus.unfocus(),
                 child: Container(
                   height: 38,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  padding: const EdgeInsets.only(left: 10, right: 6),
                   decoration: BoxDecoration(
                     color: const Color(0xFF161616),
                     borderRadius: BorderRadius.circular(8),
@@ -251,18 +231,18 @@ class _SaveContactScreenState extends State<SaveContactScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.phone, size: 16, color: Colors.white70),
-                      const SizedBox(width: 8),
+                      const Icon(Icons.phone, size: 15, color: Colors.white70),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: ValueListenableBuilder<String>(
                           valueListenable: _phoneNotifier,
                           builder: (context, number, child) {
                             return Text(
-                              number.isEmpty ? 'Tap digits below' : number,
+                              number.isEmpty ? 'Tap digits' : number,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 16,
+                                fontSize: 15,
                                 fontWeight: FontWeight.w600,
                                 color: number.isEmpty
                                     ? Colors.white38
@@ -272,6 +252,40 @@ class _SaveContactScreenState extends State<SaveContactScreen> {
                           },
                         ),
                       ),
+                      const SizedBox(width: 4),
+                      InkWell(
+                        onTap: _pasteFromClipboard,
+                        borderRadius: BorderRadius.circular(6),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2B2B2B),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.content_paste,
+                                size: 12,
+                                color: Colors.lightBlueAccent,
+                              ),
+                              SizedBox(width: 3),
+                              Text(
+                                'Paste',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.lightBlueAccent,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -279,7 +293,7 @@ class _SaveContactScreenState extends State<SaveContactScreen> {
 
               const SizedBox(height: 4),
 
-              // কীবোর্ড বন্ধ থাকলে আমাদের সুপার-ফাস্ট 0ms নাম্বার কী-প্যাড দেখাবে
+              // কীবোর্ড বন্ধ থাকলে 0ms ভিজ্যুয়াল-রিঅ্যাকশন কী-প্যাড
               if (!keyboardOpen)
                 Expanded(
                   child: Column(
@@ -287,39 +301,76 @@ class _SaveContactScreenState extends State<SaveContactScreen> {
                       Expanded(
                         child: Row(
                           children: [
-                            _fastKey('1'),
-                            _fastKey('2'),
-                            _fastKey('3'),
+                            _FastPressKey(
+                              onPress: () => _appendDigit('1'),
+                              child: const _KeyText('1'),
+                            ),
+                            _FastPressKey(
+                              onPress: () => _appendDigit('2'),
+                              child: const _KeyText('2'),
+                            ),
+                            _FastPressKey(
+                              onPress: () => _appendDigit('3'),
+                              child: const _KeyText('3'),
+                            ),
                           ],
                         ),
                       ),
                       Expanded(
                         child: Row(
                           children: [
-                            _fastKey('4'),
-                            _fastKey('5'),
-                            _fastKey('6'),
+                            _FastPressKey(
+                              onPress: () => _appendDigit('4'),
+                              child: const _KeyText('4'),
+                            ),
+                            _FastPressKey(
+                              onPress: () => _appendDigit('5'),
+                              child: const _KeyText('5'),
+                            ),
+                            _FastPressKey(
+                              onPress: () => _appendDigit('6'),
+                              child: const _KeyText('6'),
+                            ),
                           ],
                         ),
                       ),
                       Expanded(
                         child: Row(
                           children: [
-                            _fastKey('7'),
-                            _fastKey('8'),
-                            _fastKey('9'),
+                            _FastPressKey(
+                              onPress: () => _appendDigit('7'),
+                              child: const _KeyText('7'),
+                            ),
+                            _FastPressKey(
+                              onPress: () => _appendDigit('8'),
+                              child: const _KeyText('8'),
+                            ),
+                            _FastPressKey(
+                              onPress: () => _appendDigit('9'),
+                              child: const _KeyText('9'),
+                            ),
                           ],
                         ),
                       ),
                       Expanded(
                         child: Row(
                           children: [
-                            _fastKey('+'),
-                            _fastKey('0'),
-                            _fastKey(
-                              'BACK',
-                              onDown: _backspace,
-                              onLong: _clearNumber,
+                            _FastPressKey(
+                              onPress: () => _appendDigit('+'),
+                              child: const _KeyText('+'),
+                            ),
+                            _FastPressKey(
+                              onPress: () => _appendDigit('0'),
+                              child: const _KeyText('0'),
+                            ),
+                            _FastPressKey(
+                              onPress: _backspace,
+                              onLongPress: _clearNumber,
+                              child: const Icon(
+                                Icons.backspace_outlined,
+                                size: 18,
+                                color: Colors.white70,
+                              ),
                             ),
                           ],
                         ),
@@ -328,6 +379,107 @@ class _SaveContactScreenState extends State<SaveContactScreen> {
                   ),
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _KeyText extends StatelessWidget {
+  final String text;
+  const _KeyText(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 19,
+        fontWeight: FontWeight.bold,
+        color: Colors.white,
+      ),
+    );
+  }
+}
+
+/// 0ms ইনস্ট্যান্ট বাটন যা চাপ দেওয়ার সাথে সাথেই সবুজ হয়ে রিঅ্যাকশন দেখাবে
+class _FastPressKey extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onPress;
+  final VoidCallback? onLongPress;
+
+  const _FastPressKey({
+    required this.child,
+    required this.onPress,
+    this.onLongPress,
+  });
+
+  @override
+  State<_FastPressKey> createState() => _FastPressKeyState();
+}
+
+class _FastPressKeyState extends State<_FastPressKey> {
+  bool _pressed = false;
+  DateTime? _downTime;
+
+  void _handleDown() {
+    _downTime = DateTime.now();
+    if (!_pressed) {
+      setState(() => _pressed = true);
+    }
+    widget.onPress();
+  }
+
+  void _handleUp() {
+    final down = _downTime;
+    if (down == null) {
+      if (mounted && _pressed) setState(() => _pressed = false);
+      return;
+    }
+    final elapsed = DateTime.now().difference(down).inMilliseconds;
+    final remaining = 95 - elapsed;
+    if (remaining > 0) {
+      Future.delayed(Duration(milliseconds: remaining), () {
+        if (mounted) {
+          setState(() => _pressed = false);
+        }
+      });
+    } else {
+      if (mounted && _pressed) {
+        setState(() => _pressed = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (_) => _handleDown(),
+          onPointerUp: (_) => _handleUp(),
+          onPointerCancel: (_) => _handleUp(),
+          child: GestureDetector(
+            onLongPress: widget.onLongPress,
+            child: Transform.scale(
+              scale: _pressed ? 0.93 : 1.0,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: _pressed
+                      ? const Color(0xFF2E7D32)
+                      : const Color(0xFF1F1F1F),
+                  borderRadius: BorderRadius.circular(8),
+                  border: _pressed
+                      ? Border.all(color: Colors.greenAccent, width: 1.2)
+                      : null,
+                ),
+                alignment: Alignment.center,
+                child: widget.child,
+              ),
+            ),
           ),
         ),
       ),
